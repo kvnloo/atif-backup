@@ -35,6 +35,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
     [
         ("claude-code", "claude_code/minimal.jsonl"),
         ("codex", "codex/minimal.jsonl"),
+        ("cursor", "cursor/minimal.jsonl"),
     ],
 )
 def test_fixture_roundtrip_and_strict_validation(
@@ -110,7 +111,7 @@ def test_unknown_mapper_and_undetectable_input_raise() -> None:
 
 def test_entry_points_registered_in_package_metadata() -> None:
     eps = {ep.name for ep in metadata.entry_points(group=adapters.ENTRY_POINT_GROUP)}
-    assert {"claude-code", "codex"} <= eps
+    assert {"claude-code", "codex", "cursor"} <= eps
 
 
 def test_discover_sessions_and_canonical_codex_apply_patch(tmp_path: Path) -> None:

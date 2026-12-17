@@ -56,6 +56,11 @@ if TYPE_CHECKING:
         looks_like_codex,
         translate_codex_to_atif_events,
     )
+    from .cursor import (
+        CursorTranslator,
+        looks_like_cursor,
+        translate_cursor_to_atif_events,
+    )
 
 ENTRY_POINT_GROUP = "atif.mappers"
 RawSource = str | bytes | Mapping[str, Any] | Sequence[Any] | Path
@@ -244,9 +249,34 @@ def _load_codex_mapper() -> Mapper:
     )
 
 
+def _load_cursor_mapper() -> Mapper:
+    from .cursor import looks_like_cursor, translate_cursor_to_atif_events
+
+    def _detect_cursor(raw_data: str | bytes) -> bool:
+        text = (
+            raw_data.decode("utf-8", errors="replace")
+            if isinstance(raw_data, (bytes, bytearray))
+            else raw_data
+        )
+        return bool(looks_like_cursor(text))
+
+    return _FunctionMapper(
+        info=MapperInfo(
+            name="cursor",
+            label="Cursor",
+            version=__version__,
+            log_roots=DEFAULT_LOG_ROOTS["cursor"],
+            description="Cursor agent transcript JSONL logs.",
+        ),
+        convert_fn=translate_cursor_to_atif_events,
+        detect_fn=_detect_cursor,
+    )
+
+
 _BUILTIN_LOADERS: dict[str, Callable[[], Mapper]] = {
     "claude-code": _load_claude_code_mapper,
     "codex": _load_codex_mapper,
+    "cursor": _load_cursor_mapper,
 }
 
 _BUILTIN_META: dict[str, MapperInfo] = {
@@ -263,6 +293,13 @@ _BUILTIN_META: dict[str, MapperInfo] = {
         version=__version__,
         log_roots=DEFAULT_LOG_ROOTS["codex"],
         description="OpenAI Codex CLI rollout and transcript logs.",
+    ),
+    "cursor": MapperInfo(
+        name="cursor",
+        label="Cursor",
+        version=__version__,
+        log_roots=DEFAULT_LOG_ROOTS["cursor"],
+        description="Cursor agent transcript JSONL logs.",
     ),
 }
 
@@ -421,13 +458,16 @@ def convert(
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "ClaudeCodeTranslator": ("claude_code", "ClaudeCodeTranslator"),
     "CodexTranslator": ("codex", "CodexTranslator"),
+    "CursorTranslator": ("cursor", "CursorTranslator"),
     "looks_like_claude_code": ("claude_code", "looks_like_claude_code"),
     "looks_like_codex": ("codex", "looks_like_codex"),
+    "looks_like_cursor": ("cursor", "looks_like_cursor"),
     "translate_claude_code_to_atif_events": (
         "claude_code",
         "translate_claude_code_to_atif_events",
     ),
     "translate_codex_to_atif_events": ("codex", "translate_codex_to_atif_events"),
+    "translate_cursor_to_atif_events": ("cursor", "translate_cursor_to_atif_events"),
 }
 
 __all__ = [
@@ -435,6 +475,7 @@ __all__ = [
     "ENTRY_POINT_GROUP",
     "ClaudeCodeTranslator",
     "CodexTranslator",
+    "CursorTranslator",
     "DiscoveredSession",
     "Mapper",
     "MapperInfo",
@@ -447,9 +488,11 @@ __all__ = [
     "list_mappers",
     "looks_like_claude_code",
     "looks_like_codex",
+    "looks_like_cursor",
     "normalize_agent_name",
     "translate_claude_code_to_atif_events",
     "translate_codex_to_atif_events",
+    "translate_cursor_to_atif_events",
 ]
 
 

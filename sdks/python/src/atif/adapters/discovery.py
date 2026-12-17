@@ -24,6 +24,7 @@ from pathlib import Path
 DEFAULT_LOG_ROOTS: dict[str, tuple[str, ...]] = {
     "claude-code": ("~/.claude", "~/.config/claude"),
     "codex": ("~/.codex",),
+    "cursor": ("~/.cursor",),
 }
 
 
@@ -107,6 +108,16 @@ def discover_sessions(
             elif name == "codex":
                 sub = root / "sessions"
                 _walk_jsonl(sub if _is_dir_no_symlink(sub) else root, name, results)
+            elif name == "cursor":
+                for sub_name in ("projects", "agent-transcripts"):
+                    sub = root / sub_name
+                    if _is_dir_no_symlink(sub):
+                        _walk_jsonl(sub, name, results)
+                if not (
+                    _is_dir_no_symlink(root / "projects")
+                    or _is_dir_no_symlink(root / "agent-transcripts")
+                ):
+                    _walk_jsonl(root, name, results)
             else:
                 _walk_jsonl(root, name, results)
     results.sort(key=lambda s: (s.mtime, str(s.path)), reverse=True)
