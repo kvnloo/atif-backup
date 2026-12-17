@@ -21,7 +21,10 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
+from ._common._helpers import UUID_FULL_RE
+
 DEFAULT_LOG_ROOTS: dict[str, tuple[str, ...]] = {
+    "antigravity": ("~/.gemini/antigravity", "~/.gemini/antigravity-cli"),
     "claude-code": ("~/.claude", "~/.config/claude"),
     "codex": ("~/.codex",),
     "cursor": ("~/.cursor",),
@@ -71,6 +74,36 @@ def _walk_jsonl(
             out.append(DiscoveredSession(agent=agent, path=fp, mtime=st.st_mtime, size=st.st_size))
 
 
+def _scan_antigravity_brain(brain_dir: Path, agent: str, out: list[DiscoveredSession]) -> None:
+    try:
+        entries = list(os.scandir(brain_dir))
+    except OSError:
+        return
+    for entry in entries:
+        try:
+            if not entry.is_dir(follow_symlinks=False) or not UUID_FULL_RE.match(entry.name):
+                continue
+        except OSError:
+            continue
+        conv_dir = Path(entry.path)
+        candidates: list[Path] = []
+        sys_gen = conv_dir / ".system_generated"
+        logs_dir = sys_gen / "logs"
+        if _is_dir_no_symlink(sys_gen) and _is_dir_no_symlink(logs_dir):
+            candidates.extend([logs_dir / "transcript_full.jsonl", logs_dir / "transcript.jsonl"])
+        candidates.extend([conv_dir / "transcript_full.jsonl", conv_dir / "transcript.jsonl"])
+        for fp in candidates:
+            try:
+                st = os.lstat(fp)
+            except OSError:
+                continue
+            if stat.S_ISREG(st.st_mode) and st.st_size > 0:
+                out.append(
+                    DiscoveredSession(agent=agent, path=fp, mtime=st.st_mtime, size=st.st_size)
+                )
+                break
+
+
 def existing_log_roots(agent: str) -> list[Path]:
     """Return expanded, existing non-symlink default log roots for ``agent``."""
     found: list[Path] = []
@@ -102,7 +135,13 @@ def discover_sessions(
             else [Path(r).expanduser() for r in DEFAULT_LOG_ROOTS.get(name, ())]
         )
         for root in scan_roots:
-            if name == "claude-code":
+            if name == "antigravity":
+                brain = root / "brain"
+                if _is_dir_no_symlink(brain):
+                    _scan_antigravity_brain(brain, name, results)
+                else:
+                    _walk_jsonl(root, name, results)
+            elif name == "claude-code":
                 sub = root / "projects"
                 _walk_jsonl(sub if _is_dir_no_symlink(sub) else root, name, results)
             elif name == "codex":

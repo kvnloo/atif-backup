@@ -36,6 +36,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
         ("claude-code", "claude_code/minimal.jsonl"),
         ("codex", "codex/minimal.jsonl"),
         ("cursor", "cursor/minimal.jsonl"),
+        ("antigravity", "antigravity/minimal.jsonl"),
     ],
 )
 def test_fixture_roundtrip_and_strict_validation(
@@ -111,7 +112,7 @@ def test_unknown_mapper_and_undetectable_input_raise() -> None:
 
 def test_entry_points_registered_in_package_metadata() -> None:
     eps = {ep.name for ep in metadata.entry_points(group=adapters.ENTRY_POINT_GROUP)}
-    assert {"claude-code", "codex", "cursor"} <= eps
+    assert {"antigravity", "claude-code", "codex", "cursor"} <= eps
 
 
 def test_discover_sessions_and_canonical_codex_apply_patch(tmp_path: Path) -> None:
@@ -401,3 +402,17 @@ def test_codex_turn_aborted_after_tool_attaches_via_r9() -> None:
     assert steps[1].stop_reason == "cancelled"
     assert doc.trajectories[0].trajectory.final_metrics is not None
     assert doc.trajectories[0].trajectory.final_metrics.total_llm_calls == 1
+
+
+def test_antigravity_brain_discovery_and_subagent(tmp_path: Path) -> None:
+    """Antigravity discovery prefers ``transcript_full.jsonl`` under ``brain/<uuid>``."""
+    cid = "11111111-2222-3333-4444-555555555555"
+    logs_dir = tmp_path / "brain" / cid / ".system_generated" / "logs"
+    logs_dir.mkdir(parents=True)
+    full = logs_dir / "transcript_full.jsonl"
+    compact = logs_dir / "transcript.jsonl"
+    full.write_text('{"type":"USER_INPUT","content":"hi"}\n', encoding="utf-8")
+    compact.write_text('{"type":"USER_INPUT","content":"hi"}\n', encoding="utf-8")
+    found = adapters.discover_sessions("antigravity", roots=(tmp_path,))
+    assert [s.path for s in found] == [full]
+

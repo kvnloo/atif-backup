@@ -46,6 +46,11 @@ from atif.adapters.discovery import (
 from atif.errors import UnsupportedFormatError
 
 if TYPE_CHECKING:
+    from .antigravity import (
+        AntigravityTranslator,
+        looks_like_antigravity,
+        translate_antigravity_to_atif_events,
+    )
     from .claude_code import (
         ClaudeCodeTranslator,
         looks_like_claude_code,
@@ -273,10 +278,35 @@ def _load_cursor_mapper() -> Mapper:
     )
 
 
+def _load_antigravity_mapper() -> Mapper:
+    from .antigravity import looks_like_antigravity, translate_antigravity_to_atif_events
+
+    def _detect_antigravity(raw_data: str | bytes) -> bool:
+        text = (
+            raw_data.decode("utf-8", errors="replace")
+            if isinstance(raw_data, (bytes, bytearray))
+            else raw_data
+        )
+        return bool(looks_like_antigravity(text))
+
+    return _FunctionMapper(
+        info=MapperInfo(
+            name="antigravity",
+            label="Antigravity",
+            version=__version__,
+            log_roots=DEFAULT_LOG_ROOTS["antigravity"],
+            description="Antigravity agent transcript JSONL logs.",
+        ),
+        convert_fn=translate_antigravity_to_atif_events,
+        detect_fn=_detect_antigravity,
+    )
+
+
 _BUILTIN_LOADERS: dict[str, Callable[[], Mapper]] = {
     "claude-code": _load_claude_code_mapper,
     "codex": _load_codex_mapper,
     "cursor": _load_cursor_mapper,
+    "antigravity": _load_antigravity_mapper,
 }
 
 _BUILTIN_META: dict[str, MapperInfo] = {
@@ -293,6 +323,13 @@ _BUILTIN_META: dict[str, MapperInfo] = {
         version=__version__,
         log_roots=DEFAULT_LOG_ROOTS["codex"],
         description="OpenAI Codex CLI rollout and transcript logs.",
+    ),
+    "antigravity": MapperInfo(
+        name="antigravity",
+        label="Antigravity",
+        version=__version__,
+        log_roots=DEFAULT_LOG_ROOTS["antigravity"],
+        description="Antigravity agent transcript JSONL logs.",
     ),
     "cursor": MapperInfo(
         name="cursor",
@@ -459,15 +496,21 @@ def convert(
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "ClaudeCodeTranslator": ("claude_code", "ClaudeCodeTranslator"),
     "CodexTranslator": ("codex", "CodexTranslator"),
+    "AntigravityTranslator": ("antigravity", "AntigravityTranslator"),
     "CursorTranslator": ("cursor", "CursorTranslator"),
     "looks_like_claude_code": ("claude_code", "looks_like_claude_code"),
     "looks_like_codex": ("codex", "looks_like_codex"),
+    "looks_like_antigravity": ("antigravity", "looks_like_antigravity"),
     "looks_like_cursor": ("cursor", "looks_like_cursor"),
     "translate_claude_code_to_atif_events": (
         "claude_code",
         "translate_claude_code_to_atif_events",
     ),
     "translate_codex_to_atif_events": ("codex", "translate_codex_to_atif_events"),
+    "translate_antigravity_to_atif_events": (
+        "antigravity",
+        "translate_antigravity_to_atif_events",
+    ),
     "translate_cursor_to_atif_events": ("cursor", "translate_cursor_to_atif_events"),
 }
 
@@ -476,6 +519,7 @@ __all__ = [
     "ENTRY_POINT_GROUP",
     "ClaudeCodeTranslator",
     "CodexTranslator",
+    "AntigravityTranslator",
     "CursorTranslator",
     "DiscoveredSession",
     "Mapper",
@@ -489,10 +533,12 @@ __all__ = [
     "list_mappers",
     "looks_like_claude_code",
     "looks_like_codex",
+    "looks_like_antigravity",
     "looks_like_cursor",
     "normalize_agent_name",
     "translate_claude_code_to_atif_events",
     "translate_codex_to_atif_events",
+    "translate_antigravity_to_atif_events",
     "translate_cursor_to_atif_events",
 ]
 

@@ -51,7 +51,7 @@ def test_cli_agents_and_schema(
 
     assert main(["agents", "--json"]) == 0
     rows = json.loads(capsys.readouterr().out)
-    assert {r["name"] for r in rows} >= {"claude-code", "codex", "cursor"}
+    assert {r["name"] for r in rows} >= {"antigravity", "claude-code", "codex", "cursor"}
 
     monkeypatch.setattr(adapters, "existing_log_roots", lambda _name: [])
     assert main(["agents", "claude-code"]) == 0
