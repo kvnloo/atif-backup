@@ -412,8 +412,9 @@ def convert_to_events(
         if isinstance(raw_data, (str, bytes)):
             resolved_agent = detect_mapper(raw_data, filename=eff_name)
         if not resolved_agent:
+            target = f" for {eff_name}" if eff_name else ""
             raise UnsupportedFormatError(
-                "Could not auto-detect agent harness format; pass agent=<name> explicitly."
+                f"Could not auto-detect agent harness format{target}; pass agent=<name> explicitly."
             )
     mapper = get_mapper(resolved_agent)
     return mapper.convert(
