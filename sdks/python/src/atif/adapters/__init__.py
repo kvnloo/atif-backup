@@ -66,6 +66,12 @@ if TYPE_CHECKING:
         looks_like_cursor,
         translate_cursor_to_atif_events,
     )
+    from .otel import (
+        OtlpAtifTranslator,
+        OtlpBuffer,
+        looks_like_otel,
+        translate_otel_to_atif_events,
+    )
 
 ENTRY_POINT_GROUP = "atif.mappers"
 RawSource = str | bytes | Mapping[str, Any] | Sequence[Any] | Path
@@ -302,11 +308,28 @@ def _load_antigravity_mapper() -> Mapper:
     )
 
 
+def _load_otel_mapper() -> Mapper:
+    from .otel import looks_like_otel, translate_otel_to_atif_events
+
+    return _FunctionMapper(
+        info=MapperInfo(
+            name="otel",
+            label="OpenTelemetry",
+            version=__version__,
+            log_roots=(),
+            description="OpenTelemetry OTLP traces and GenAI logs (JSON, JSONL, protobuf).",
+        ),
+        convert_fn=translate_otel_to_atif_events,
+        detect_fn=looks_like_otel,
+    )
+
+
 _BUILTIN_LOADERS: dict[str, Callable[[], Mapper]] = {
     "claude-code": _load_claude_code_mapper,
     "codex": _load_codex_mapper,
     "cursor": _load_cursor_mapper,
     "antigravity": _load_antigravity_mapper,
+    "otel": _load_otel_mapper,
 }
 
 _BUILTIN_META: dict[str, MapperInfo] = {
@@ -337,6 +360,13 @@ _BUILTIN_META: dict[str, MapperInfo] = {
         version=__version__,
         log_roots=DEFAULT_LOG_ROOTS["cursor"],
         description="Cursor agent transcript JSONL logs.",
+    ),
+    "otel": MapperInfo(
+        name="otel",
+        label="OpenTelemetry",
+        version=__version__,
+        log_roots=(),
+        description="OpenTelemetry OTLP traces and GenAI logs (JSON, JSONL, protobuf).",
     ),
 }
 
@@ -498,10 +528,13 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "CodexTranslator": ("codex", "CodexTranslator"),
     "AntigravityTranslator": ("antigravity", "AntigravityTranslator"),
     "CursorTranslator": ("cursor", "CursorTranslator"),
+    "OtlpAtifTranslator": ("otel", "OtlpAtifTranslator"),
+    "OtlpBuffer": ("otel", "OtlpBuffer"),
     "looks_like_claude_code": ("claude_code", "looks_like_claude_code"),
     "looks_like_codex": ("codex", "looks_like_codex"),
     "looks_like_antigravity": ("antigravity", "looks_like_antigravity"),
     "looks_like_cursor": ("cursor", "looks_like_cursor"),
+    "looks_like_otel": ("otel", "looks_like_otel"),
     "translate_claude_code_to_atif_events": (
         "claude_code",
         "translate_claude_code_to_atif_events",
@@ -512,6 +545,7 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
         "translate_antigravity_to_atif_events",
     ),
     "translate_cursor_to_atif_events": ("cursor", "translate_cursor_to_atif_events"),
+    "translate_otel_to_atif_events": ("otel", "translate_otel_to_atif_events"),
 }
 
 __all__ = [
@@ -521,6 +555,8 @@ __all__ = [
     "CodexTranslator",
     "AntigravityTranslator",
     "CursorTranslator",
+    "OtlpAtifTranslator",
+    "OtlpBuffer",
     "DiscoveredSession",
     "Mapper",
     "MapperInfo",
@@ -535,12 +571,18 @@ __all__ = [
     "looks_like_codex",
     "looks_like_antigravity",
     "looks_like_cursor",
+    "looks_like_otel",
     "normalize_agent_name",
     "translate_claude_code_to_atif_events",
     "translate_codex_to_atif_events",
     "translate_antigravity_to_atif_events",
     "translate_cursor_to_atif_events",
+    "translate_otel_to_atif_events",
 ]
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
 
 
 def __getattr__(name: str) -> Any:
