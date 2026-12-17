@@ -416,3 +416,99 @@ def test_antigravity_brain_discovery_and_subagent(tmp_path: Path) -> None:
     found = adapters.discover_sessions("antigravity", roots=(tmp_path,))
     assert [s.path for s in found] == [full]
 
+
+def test_antigravity_companion_usage_not_double_counted() -> None:
+    """Entry-level metrics mark the shared companion call credited to avoid double-counting."""
+    from atif.adapters.antigravity import translate_antigravity_to_atif_events
+
+    records = [
+        {
+            "step_index": 0,
+            "type": "USER_INPUT",
+            "created_at": "2026-10-30T13:00:00Z",
+            "content": "hi",
+        },
+        {
+            "step_index": 1,
+            "type": "PLANNER_RESPONSE",
+            "created_at": "2026-10-30T13:00:01Z",
+            "content": "first",
+            "usage": {"promptTokenCount": 100, "candidatesTokenCount": 10},
+        },
+        {
+            "step_index": 2,
+            "type": "PLANNER_RESPONSE",
+            "created_at": "2026-10-30T13:00:02Z",
+            "content": "second",
+        },
+    ]
+    calls = [{"step_indices": [1, 2], "token_usage": {"input_tokens": 100, "output_tokens": 10}}]
+    events = translate_antigravity_to_atif_events(records, generator_calls=calls, session_id="s-cc")
+    step_metrics = [
+        ev["event"]["step"].get("metrics")
+        for ev in events
+        if ev.get("type") == "event" and ev["event"].get("step", {}).get("source") == "agent"
+    ]
+    assert len(step_metrics) == 2
+    assert step_metrics[0] is not None and step_metrics[0]["input_tokens"] == 100
+    assert step_metrics[1] is None
+
+
+def test_antigravity_detached_task_completion_is_separate_action(tmp_path: Path) -> None:
+    """Detached background-task completion emits a separate action correlated by ``task_id``."""
+    from atif.adapters.antigravity import translate_antigravity_to_atif_events
+
+    records = [
+        {
+            "step_index": 0,
+            "type": "USER_INPUT",
+            "created_at": "2026-10-30T13:00:00Z",
+            "content": "go",
+        },
+        {
+            "step_index": 1,
+            "type": "PLANNER_RESPONSE",
+            "created_at": "2026-10-30T13:00:01Z",
+            "tool_calls": [
+                {"id": "tc-bg", "name": "run_command", "arguments": {"command": "sleep 5"}}
+            ],
+        },
+        {
+            "step_index": 2,
+            "type": "TOOL_RESPONSE",
+            "created_at": "2026-10-30T13:00:02Z",
+            "tool_call_id": "tc-bg",
+            "content": "Tool is running as a background task with task id: bg-1",
+        },
+        {
+            "step_index": 3,
+            "type": "SYSTEM_MESSAGE",
+            "created_at": "2026-10-30T13:00:07Z",
+            "content": 'Task id "bg-1" finished with result:\nCommand exited with code 1\nboom',
+        },
+    ]
+    events = translate_antigravity_to_atif_events(records, session_id="s-bg")
+    ev_path = tmp_path / "bg.atif-e.jsonl"
+    with atif.EventWriter(ev_path, auto_seq=False) as writer:
+        for rec in events:
+            writer.write(rec)
+    assert [f for f in atif.validate(ev_path) if f.severity == Severity.ERROR] == []
+
+    doc = atif.hydrate(atif.consolidate(atif.load(ev_path)), recompute=False)  # ty: ignore[invalid-argument-type]
+    traj_path = tmp_path / "bg.atif.jsonl"
+    atif.dump(doc, traj_path)
+    assert [f for f in atif.validate(traj_path) if f.severity == Severity.ERROR] == []
+
+    actions = [a for s in doc.trajectories[0].steps for a in s.actions]
+    assert len(actions) == 2
+    launch, done = actions
+    assert launch.action_id == "tc-bg"
+    assert launch.task_id == "bg-1"
+    assert launch.task_detached is True
+    assert launch.errored is False
+    assert launch.end_time == "2026-10-30T13:00:02Z"
+    assert done.action_id != "tc-bg"
+    assert done.task_id == "bg-1"
+    assert done.errored is True
+    assert done.canonical is not None and done.canonical.type == "task_status"
+
