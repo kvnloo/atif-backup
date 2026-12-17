@@ -511,4 +511,3 @@ def test_antigravity_detached_task_completion_is_separate_action(tmp_path: Path)
     assert done.task_id == "bg-1"
     assert done.errored is True
     assert done.canonical is not None and done.canonical.type == "task_status"
-
