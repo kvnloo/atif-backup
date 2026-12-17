@@ -8,7 +8,7 @@ A mapper turns native agent harness logs into ATIF v2.0 event records (`.atif-e.
 
 ## Built-in Mappers
 
-Install `atif[adapters]` (or `atif[all]` to include the `atif` CLI and Pydantic models). Today the Python SDK ships four zero-dependency mappers under `sdks/python/src/atif/adapters/`:
+Install `atif[adapters]` (or `atif[all]` to include the `atif` CLI and Pydantic models). Today the Python SDK ships five zero-dependency mappers under `sdks/python/src/atif/adapters/`:
 
 | Name | Harness | Default local log roots |
 | :--- | :--- | :--- |
@@ -16,6 +16,7 @@ Install `atif[adapters]` (or `atif[all]` to include the `atif` CLI and Pydantic 
 | `claude-code` | Claude Code | `~/.claude`, `~/.config/claude` |
 | `codex` | Codex CLI | `~/.codex` |
 | `cursor` | Cursor | `~/.cursor` |
+| `otel` | OpenTelemetry (OTLP traces and GenAI logs as JSON, JSONL, or protobuf) | None: pass exported OTLP files directly |
 
 Because mappers return plain Python `dict`s, `atif.adapters.convert_to_events()` runs with zero third-party dependencies. Calling `atif.adapters.convert()` or the `atif convert` CLI consolidates events lazily through `atif[pydantic]`.
 
